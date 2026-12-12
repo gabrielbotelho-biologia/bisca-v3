@@ -1,5 +1,5 @@
 /* Bisca — cache offline do pacote de publicação */
-const CACHE='bisca-v15';
+const CACHE='bisca-v16';
 const ARQUIVOS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{
  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));

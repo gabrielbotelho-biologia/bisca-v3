@@ -27,7 +27,7 @@ button.carta:disabled{opacity:.6}
 .naipe{font-size:40px;width:70px;background:#fffdf5}
 </style></head><body><div id="app"></div>
 <script>
-const NP=['♠','♥','♣','♦'],ORD='23456QJK7A',PTS={Q:2,J:3,K:4,7:10,A:11};
+const NP=['♠','♥','♣','♦'],ORD='3456QJK7A',PTS={Q:2,J:3,K:4,7:10,A:11}; /* sem os 2: eles só marcam o trunfo */
 const app=document.getElementById('app');
 let id;try{id=localStorage.bid||sessionStorage.bid}catch(e){}
 if(!id){id=Math.random().toString(36).slice(2,10)}try{localStorage.bid=id;sessionStorage.bid=id}catch(e){}
@@ -130,16 +130,16 @@ function comecar(){
  novaRodada();sync();
 }
 function novaRodada(){
- Object.assign(S,{phase:'trump',trump:null,table:[],pts:[0,0],won:[0,0],wonCards:[[],[]],rodada:(S.rodada||0)+1,hands:S.names.map(()=>[]),deck:[],turn:S.chooser,msg:''});
+ Object.assign(S,{phase:'trump',trump:null,dois:null,table:[],pts:[0,0],won:[0,0],wonCards:[[],[]],rodada:(S.rodada||0)+1,hands:S.names.map(()=>[]),deck:[],turn:S.chooser,msg:''});
 }
 function trunfo(s,v){
  if(S.phase!='trump'||s!=S.chooser||![0,1,2,3].includes(v))return;
  const d=[];for(const r of ORD)for(let n=0;n<4;n++)d.push(r+n);
  for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
- const corte=8+(Math.random()*24|0);d.push(...d.splice(0,corte));
+ const corte=8+(Math.random()*20|0);d.push(...d.splice(0,corte));
  S.trump=v;S.hands=S.names.map(()=>[]);
  for(let k=0;k<3;k++)for(let j=0;j<S.n;j++)S.hands[(S.chooser+j)%S.n].push(d.shift());
- S.deck=d;S.phase='play';S.distribuicao={inicio:S.chooser,corte,rodada:S.rodada};
+ S.deck=d;S.phase='play';S.dois='2'+v;S.distribuicao={inicio:S.chooser,corte,rodada:S.rodada,dois:S.dois};
 }
 function play(s,c){
  if(S.phase!='play'||s!=S.turn)return;
@@ -177,7 +177,7 @@ function robo(s){
 }
 
 const visao=s=>({me:s,n:S.n,max:S.max,names:S.names,phase:S.phase,trump:S.trump,table:S.table||[],turn:S.turn,chooser:S.chooser,pts:S.pts,won:S.won||[0,0],streak:S.streak,msg:S.msg,
- hand:S.hands?S.hands[s]:[],qtd:S.hands?S.hands.map(h=>h.length):[],monte:S.deck?S.deck.length:0,wonCards:S.wonCards||[[],[]],rodada:S.rodada||0,personagens:S.personagens||[],caidos:S.caidos||[],ultimaMao:S.ultimaMao||null,aliado:S.n==4&&S.hands?S.hands[(s+2)%4]:[],dist:S.distribuicao||null,prazo:S.prazo||0,revanche:S.revanche||[],avisoMesa:S.avisoMesa||null});
+ hand:S.hands?S.hands[s]:[],qtd:S.hands?S.hands.map(h=>h.length):[],monte:S.deck?S.deck.length:0,wonCards:S.wonCards||[[],[]],rodada:S.rodada||0,personagens:S.personagens||[],caidos:S.caidos||[],ultimaMao:S.ultimaMao||null,aliado:S.n==4&&S.hands?S.hands[(s+2)%4]:[],dois:S.trump===null||S.trump===undefined?null:'2'+S.trump,dist:S.distribuicao||null,prazo:S.prazo||0,revanche:S.revanche||[],avisoMesa:S.avisoMesa||null});
 let timerPrazo=null;
 function sync(){
  clearTimeout(timer);clearTimeout(timerPrazo);
@@ -254,7 +254,7 @@ function medir(){const p=innerWidth<innerHeight,ar=p?9/16:3/2,w=Math.min(innerWi
  s.setProperty('--w',w+'px');s.setProperty('--h',w/ar+'px');s.setProperty('--c',w*(p?.135:.065)*O.tam+'px');s.setProperty('--v',O.verso)}
 addEventListener('resize',()=>{medir();if(V&&document.getElementById('palco'))draw()});
 function som(f,d=.08){if(!O.som)return;try{audio=audio||new AudioContext();const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=f;g.gain.value=.08;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
-const regras='<details><summary>Regras rápidas</summary><p>A > 7 > K > J > Q > 6 > 5 > 4 > 3 > 2<br>A=11, 7=10, K=4, J=3, Q=2<br>O trunfo ganha dos outros naipes.<br>Quem perde vai pro toco.</p></details>';
+const regras='<details><summary>Regras rápidas</summary><p>Os 2 não jogam: quem está no toco pega o 2 do naipe do trunfo, e ele fica virado para cima embaixo do baralho a rodada toda.<br>Força: A > 7 > K > J > Q > 6 > 5 > 4 > 3<br>A=11, 7=10, K=4, J=3, Q=2 (120 pontos no baralho)<br>O trunfo ganha dos outros naipes.<br>Quem perde vai pro toco.</p></details>';
 menu=function(){V=null;medir();
  app.innerHTML=`<div class="fundo" style="background-image:url(${IMG[innerWidth<innerHeight?'p4':'l4']})"><div class="painel"><h1 style="margin:4px">Bisca</h1>
  <input id="nome" placeholder="Seu nome" maxlength="12"><br>
@@ -1473,11 +1473,12 @@ const TUT=[
  {t:'Bem-vindo à mesa',h:`<p>Na bisca, quem junta mais pontos nas mãos que leva vence a rodada. As cartas que valem ponto são estas:</p>
   <div class="tut-cartas">${[['A0','11'],['70','10'],['K0','4'],['J0','3'],['Q0','2']]
    .map(([c,p])=>`<figure>${carta(c)}<figcaption>${p} pts</figcaption></figure>`).join('')}</div>
-  <p>As outras valem zero. Força das cartas: <b>A &gt; 7 &gt; K &gt; J &gt; Q &gt; 6 &gt; 5 &gt; 4 &gt; 3 &gt; 2</b>.</p>`},
- {t:'O trunfo manda',h:`<p>Quem está no <b>toco</b> escolhe o naipe do <b>trunfo</b> da rodada. Carta de trunfo ganha de qualquer carta dos outros naipes, mesmo de um ás.</p>
-  <div class="tut-cartas"><figure>${carta('20')}<figcaption>2 de trunfo</figcaption></figure>
+  <p>As outras valem zero. Força das cartas: <b>A &gt; 7 &gt; K &gt; J &gt; Q &gt; 6 &gt; 5 &gt; 4 &gt; 3</b>. Os <b>2 não entram no jogo</b>: servem só para marcar o trunfo.</p>`},
+ {t:'O trunfo manda',h:`<p>Quem está no <b>toco</b> pega o <b>2 do naipe</b> que quer de trunfo. Esse 2 fica <b>virado para cima embaixo do baralho</b>, aparecendo a rodada inteira — é só olhar para ele para lembrar o trunfo. Os outros três 2 ficam fora.</p>
+  <div class="tut-cartas"><figure>${carta('20')}<figcaption>2 que marca o trunfo</figcaption></figure>
+  <figure>${carta('30')}<figcaption>3 de trunfo</figcaption></figure>
   <figure>${carta('A1')}<figcaption>ás comum</figcaption></figure></div>
-  <p>Nesse exemplo, o 2 de trunfo leva o ás. Guarda teus trunfos pros pontos grandes.</p>`},
+  <p>Carta de trunfo ganha de qualquer carta dos outros naipes: nesse exemplo, o 3 de trunfo leva o ás. Guarda teus trunfos pros pontos grandes.</p>`},
  {t:'Levando a mão',h:`<p>Não precisa seguir o naipe: joga a carta que quiser. Leva a mão a maior carta do naipe que abriu — ou o maior trunfo jogado.</p>
   <p>Quem leva recolhe as cartas, compra primeiro e abre a próxima mão. No fim, a contagem é carta a carta, com o placar escondido até lá.</p>`},
  {t:'O toco',h:`<p>Quem perde a rodada vai pro <b>toco</b> e escolhe o próximo trunfo. Perdeu o número de rodadas seguidas combinado no menu? Perdeu o jogo.</p>
@@ -1917,7 +1918,7 @@ function animarEmbaralhar(v){
  embaralhaAte=Date.now()+T;
  const ov=document.createElement('div');ov.id='embaralha';
  ov.setAttribute('role','button');ov.setAttribute('aria-label','Pular animação de embaralhar e distribuir');
- ov.innerHTML='<div class="rotulo"><span class="fase">Embaralhando…</span><small>toque para pular</small></div>';
+ ov.innerHTML='<div class="rotulo"><span class="fase">Separando os 2…</span><small>toque para pular</small></div>';
  /* preso ao corpo da página, sobre o palco: redesenhos da mesa
     (jogada online, prazo) não apagam a animação no meio */
  const ret=palco.getBoundingClientRect();
@@ -1926,6 +1927,7 @@ function animarEmbaralhar(v){
  document.body.append(ov);
  const rotulo=ov.querySelector('.fase');
  const depois=(ms,f)=>embaralhaTimers.push(setTimeout(f,ms*vel));
+ depois(650,()=>{rotulo.textContent='Embaralhando as 36…'});
  depois(1050,()=>{rotulo.textContent='Cortando o baralho…'});
  depois(1650,()=>{rotulo.textContent='Distribuindo…'});
  [120,420,700,950].forEach(ms=>depois(ms,()=>som(300,.05)));
@@ -1935,26 +1937,27 @@ function animarEmbaralhar(v){
  for(let d=0;d<totalDistribuir;d++)
   depois(1750+d*150,()=>som(480,.06));
  depois(1750+totalDistribuir*150+120,()=>som(660,.12));
- /* 40 cartas reais do baralho: monte, dois montes, riffle intercalando,
-    corte e distribuição uma a uma em rodízio a partir de quem escolheu o trunfo */
+ /* 36 cartas jogáveis (sem os 2): monte, dois montes, riffle intercalando,
+    corte e distribuição uma a uma em rodízio a partir de quem escolheu o trunfo.
+    Os quatro 2 ficam separados: o escolhido desliza para baixo do monte. */
  const cartas=[];
- for(let i=0;i<40;i++){
+ for(let i=0;i<36;i++){
   const e=document.createElement('div');e.className='carta-anim';
   e.innerHTML='<div class="flip"><div class="face"><i class="verso"></i></div></div>';
   e.style.zIndex=i;ov.append(e);cartas.push(e);
  }
  const ordemRiffle=[];
- for(let i=0;i<20;i++){ordemRiffle.push(i);ordemRiffle.push(20+i)}
- const posRiffle=new Array(40);
+ for(let i=0;i<18;i++){ordemRiffle.push(i);ordemRiffle.push(18+i)}
+ const posRiffle=new Array(36);
  ordemRiffle.forEach((cartaIdx,ordem)=>posRiffle[cartaIdx]=ordem);
  cartas.forEach((e,i)=>{
-  const pilha=i<20?0:1,naPilha=i%20;
+  const pilha=i<18?0:1,naPilha=i%18;
   const lado=(pilha?-1:1)*W*.17;
   const ordem=posRiffle[i];
   const tRiffle=560+ordem*13;
-  const corteTopo=ordem>=26; /* pacote de cima no corte */
-  const posFinal=corteTopo?ordem-26:ordem+14;
-  const dDistribuir=39-posFinal; /* topo do monte, depois do corte, sai primeiro */
+  const corteTopo=ordem>=23; /* pacote de cima no corte */
+  const posFinal=corteTopo?ordem-23:ordem+13;
+  const dDistribuir=35-posFinal; /* topo do monte, depois do corte, sai primeiro */
   const distribui=dDistribuir<totalDistribuir;
   const seat=distribui?(inicio+dDistribuir)%v.n:null;
   const rodada=distribui?Math.floor(dDistribuir/v.n):0;
@@ -1976,8 +1979,8 @@ function animarEmbaralhar(v){
    {transform:tr(ordem*.16,-ordem*.42,(ordem%5-2)*.8),offset:tRiffle/T},
    {transform:tr(ordem*.16,-ordem*.42,(ordem%5-2)*.8),offset:1120/T},
    {transform:tr(corteTopo?W*.15:-W*.02,-ordem*.42-(corteTopo?H*.05:0),corteTopo?5:0),offset:1350/T},
-   {transform:tr((corteTopo?ordem-26:ordem+14)*.16,-(corteTopo?ordem-26:ordem+14)*.42,0),offset:1600/T},
-   {transform:tr((corteTopo?ordem-26:ordem+14)*.16,-(corteTopo?ordem-26:ordem+14)*.42,0),
+   {transform:tr((corteTopo?ordem-23:ordem+13)*.16,-(corteTopo?ordem-23:ordem+13)*.42,0),offset:1600/T},
+   {transform:tr((corteTopo?ordem-23:ordem+13)*.16,-(corteTopo?ordem-23:ordem+13)*.42,0),
     offset:Math.max(1601,tDeal-10)/T},
    {transform:tr(alvo[0]*.55,alvo[1]*.55-H*.07,(seat!==null&&seat%2?-1:1)*9,1.07),
     offset:(tDeal+230)/T},
@@ -1986,14 +1989,36 @@ function animarEmbaralhar(v){
    {transform:tr(alvo[0]+(distribui?(rodada-1)*10:0),alvo[1]+(distribui?Math.abs(rodada-1)*4:-i*.25),
      distribui?(rodada-1)*7:0,distribui?.96:.9),offset:1}
   ];
-  depois(tRiffle,()=>{e.style.zIndex=40+ordem});
-  depois(1600,()=>{e.style.zIndex=40+posFinal});
+  depois(tRiffle,()=>{e.style.zIndex=36+ordem});
+  depois(1600,()=>{e.style.zIndex=36+posFinal});
   if(distribui)depois(tDeal,()=>{e.style.zIndex=90+dDistribuir});
   e.animate(quadros,{duration:T,easing:'ease-in-out',fill:'both'});
  });
+ /* os quatro 2 separados; o escolhido vai para baixo do monte, virado */
+ const cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--c'))||52;
+ const alvoMonte=px(G.deck);
+ for(let i=0;i<4;i++){
+  const e=document.createElement('div');e.className='carta-anim dois-anim'+(i==v.trump?' escolhido':'');
+  e.innerHTML=carta('2'+i);e.style.zIndex=i==v.trump?85:80+i;ov.append(e);
+  const x0=(i-1.5)*cw*.78,y0=-H*.30;
+  const quadros=i==v.trump?[
+   {transform:tr(x0,y0,(i-1.5)*6),opacity:1,offset:0},
+   {transform:tr(x0,y0-14,(i-1.5)*6,1.1),opacity:1,offset:420/T},
+   {transform:tr(W*.30,-H*.27,7,1.02),opacity:1,offset:900/T},
+   {transform:tr(W*.30,-H*.27,7,1.02),opacity:1,offset:Math.max(901,1750+totalDistribuir*150-60)/T},
+   {transform:tr(alvoMonte[0]-cw*.39,alvoMonte[1]+cw*.24,-9,.92),opacity:1,offset:1}
+  ]:[
+   {transform:tr(x0,y0,(i-1.5)*6),opacity:1,offset:0},
+   {transform:tr(x0,y0+10,(i-1.5)*9,.94),opacity:1,offset:420/T},
+   {transform:tr(x0*1.5,y0-H*.10,(i-1.5)*14,.9),opacity:0,offset:760/T},
+   {transform:tr(x0*1.5,y0-H*.10,(i-1.5)*14,.9),opacity:0,offset:1}
+  ];
+  e.animate(quadros,{duration:T,easing:'ease-in-out',fill:'both'});
+ }
+ depois(430,()=>{rotulo.textContent=(v.chooser==v.me?'Você pegou':v.names[v.chooser]+' pegou')+' o 2 de '+NOMES_NAIPE[v.trump]});
  /* marca do trunfo escolhido, revelada ao lado do monte */
  const marca=document.createElement('div');marca.className='trunfo-marca';
- marca.textContent='Trunfo '+NP[v.trump];
+ marca.textContent='2'+NP[v.trump]+' · trunfo embaixo do monte';
  marca.style.left=(G.deck[0]+(retrato?13:8))+'%';
  marca.style.top=G.deck[1]+'%';
  ov.append(marca);
@@ -2071,6 +2096,136 @@ draw=function(){
  faseAntes15=v.phase;
  mesaAntes15=(v.table||[]).map(x=>({s:x.s,c:x.c}));
  maoAntes15=[...(v.hand||[])];
+};
+</script>
+<style>
+/* ===== v16: os 2 marcam o trunfo, embaixo do baralho ===== */
+.dois-escolha{display:flex;gap:8px;justify-content:center;margin:6px 0 2px}
+.dois-escolha button{flex:1;margin:0;padding:10px 2px 8px;border-radius:16px;
+ background:#ffffff14;border:2px solid #c98f4e55;color:var(--creme);
+ display:flex;flex-direction:column;align-items:center;gap:7px;
+ transition:transform .15s,background .15s,border-color .15s}
+.dois-escolha button:hover,.dois-escolha button:focus-visible{
+ transform:translateY(-6px) rotate(-2deg);background:#f2c14e2b;border-color:var(--ouro)}
+.dois-escolha .carta{--c:52px;width:52px;height:80px;pointer-events:none;
+ box-shadow:0 10px 18px #0009}
+.dois-escolha small{font-size:11px;font-weight:900;letter-spacing:.02em}
+.dois-escolha.esperando button{opacity:.72;pointer-events:none}
+.dois-monte{position:absolute;width:var(--c);height:calc(var(--c)*1.54);
+ transform:translate(-50%,-50%);z-index:1;pointer-events:none}
+.dois-monte .carta{width:100%;height:100%;display:block;
+ transform:translate(-42%,16%) rotate(-9deg);
+ box-shadow:0 10px 20px #000a;outline:2px solid #f2c14e99;outline-offset:-2px}
+.dois-monte .dois-rotulo{position:absolute;left:8%;top:104%;transform:translateX(-50%) rotate(-3deg);
+ background:#241407e6;color:var(--ouro2);border:1px solid #c98f4e88;border-radius:999px;
+ padding:2px 9px;font-size:11px;font-weight:900;white-space:nowrap;box-shadow:0 6px 14px #0008}
+.carta-anim.dois-anim .carta{width:100%;height:100%;display:block}
+.carta-anim.dois-anim.escolhido .carta{outline:3px solid var(--ouro);outline-offset:-3px;
+ box-shadow:0 16px 30px #000b,0 0 22px #f2c14e88}
+@media (max-height:500px){.dois-escolha .carta{--c:42px;width:42px;height:65px}}
+</style>
+<script>
+/* ===== v16: os 2 fora do jogo — marcador do trunfo sob o baralho ===== */
+const GEOM16={
+ p2:{deck:[19,69]},p4:{deck:[21,70]},l2:{deck:[31,74]},l4:{deck:[32,76]}};
+
+/* nenhum 2 pode ser jogado, mesmo vindo de save antigo ou cliente velho */
+const playAntes16=play;
+play=function(s,c){if(c&&c[0]=='2')return;playAntes16(s,c)};
+
+/* save antigo com 2 em jogo: encerra a rodada com segurança e recomeça
+   a escolha do trunfo, mantendo placar de toco e quem escolhe */
+function migrarSemDois(estado){
+ if(!estado)return estado;
+ const temDois=l=>(l||[]).some(c=>c&&c[0]=='2');
+ const emJogo=(estado.hands||[]).some(temDois)||temDois(estado.deck)
+  ||(estado.table||[]).some(x=>x.c&&x.c[0]=='2');
+ if(estado.phase=='end'||estado.phase=='over'){
+  (estado.wonCards||[]).forEach((l,i)=>estado.wonCards[i]=l.filter(c=>c[0]!='2'));
+  return estado;
+ }
+ if(emJogo&&['play','trick'].includes(estado.phase)){
+  Object.assign(estado,{phase:'trump',trump:null,dois:null,table:[],pts:[0,0],
+   won:[0,0],wonCards:[[],[]],hands:(estado.names||[]).map(()=>[]),deck:[],
+   turn:estado.chooser,ultimaMao:null,
+   msg:'Os 2 saíram do baralho: a rodada recomeça na escolha do trunfo.'});
+ }
+ return estado;
+}
+const continuarAntes16=continuarPartida;
+continuarPartida=function(){
+ try{
+  const d=JSON.parse(localStorage.biscaSave||'null');
+  if(d&&d.S){migrarSemDois(d.S);localStorage.biscaSave=JSON.stringify(d)}
+ }catch(e){}
+ continuarAntes16();
+};
+const voltarDonoAntes16=voltarSalaDono;
+voltarSalaDono=function(){
+ try{
+  const d=JSON.parse(localStorage.biscaHostSave||'null');
+  if(d&&d.S){migrarSemDois(d.S);localStorage.biscaHostSave=JSON.stringify(d)}
+ }catch(e){}
+ voltarDonoAntes16();
+};
+
+const drawAntes16=draw;
+draw=function(){
+ drawAntes16();
+ const v=V;if(!v||v.phase=='lobby')return;
+ const palco=document.getElementById('palco');if(!palco)return;
+ const retrato=innerWidth<innerHeight;
+ const G=GEOM16[(retrato?'p':'l')+v.n];
+
+ /* escolha do trunfo tocando no 2 do naipe */
+ if(v.phase=='trump'){
+  const painel=palco.querySelector('.sobre .painel');
+  if(v.chooser==v.me&&painel&&!painel.querySelector('.dois-escolha')){
+   const titulo=painel.querySelector('h3');
+   if(titulo)titulo.textContent='Você está no toco';
+   const texto=painel.querySelector('p');
+   if(texto)texto.innerHTML='Pega o <b>2 do naipe</b> que vai ser o trunfo. Ele fica virado para cima embaixo do baralho a rodada toda.';
+   const naipes=painel.querySelector('.naipes');
+   const html='<div class="dois-escolha" role="group" aria-label="Escolher o trunfo pelo 2 do naipe">'
+    +[0,1,2,3].map(i=>`<button type="button" aria-label="Pegar o 2 de ${NOMES_NAIPE[i]}: trunfo de ${NOMES_NAIPE[i]}" onclick="agir('trump',{v:${i}})">${carta('2'+i)}<small>2 de ${NOMES_NAIPE[i]}</small></button>`).join('')
+    +'</div>';
+   if(naipes)naipes.outerHTML=html;else painel.insertAdjacentHTML('beforeend',html);
+  }else if(v.chooser!=v.me&&!palco.querySelector('.dois-esperando')){
+   palco.insertAdjacentHTML('beforeend',
+    `<div class="sobre dois-esperando"><div class="painel">
+      <h3>${esc(v.names[v.chooser])} está no toco</h3>
+      <p>Escolhendo o trunfo: vai pegar um dos 2…</p>
+      <div class="dois-escolha esperando">${[0,1,2,3].map(i=>
+       `<button type="button" disabled aria-hidden="true">${carta('2'+i)}<small>2 de ${NOMES_NAIPE[i]}</small></button>`).join('')}
+      </div></div></div>`);
+  }
+  return;
+ }
+
+ /* o 2 escolhido embaixo do monte, virado e sempre visível */
+ if(v.trump!==null&&v.trump!==undefined&&['play','trick','end','over'].includes(v.phase)){
+  const dois=v.dois||('2'+v.trump);
+  const el=document.createElement('div');
+  el.className='dois-monte';el.dataset.dois=dois;
+  el.style.left=G.deck[0]+'%';el.style.top=G.deck[1]+'%';
+  el.setAttribute('role','img');
+  el.setAttribute('aria-label','2 de '+NOMES_NAIPE[v.trump]+' embaixo do baralho: trunfo de '+NOMES_NAIPE[v.trump]);
+  el.innerHTML=carta(dois)+`<span class="dois-rotulo">2${NP[v.trump]} trunfo</span>`;
+  /* entra antes do monte para ficar fisicamente embaixo dele;
+     com o monte vazio, permanece sozinho no lugar */
+  const pilhas=[...palco.querySelectorAll('.pilha')];
+  const monteEl=v.monte?pilhas[0]:null;
+  if(monteEl){
+   const wrap=monteEl.closest('.a');
+   wrap.style.zIndex=2;
+   palco.insertBefore(el,wrap);
+  }else palco.append(el);
+  /* etiqueta de compra desce para não cobrir o 2 exposto */
+  palco.querySelectorAll('.tag').forEach(t=>{
+   if(/^Compra \d+$/.test(t.textContent.trim())){
+    const w=t.closest('.a');if(w){w.style.zIndex=3;w.style.marginTop='calc(var(--c)*.34)'}
+   }});
+ }
 };
 </script>
 </body></html>
