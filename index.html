@@ -4069,8 +4069,8 @@ function aviso23(t){
 const REGRAS_TEXTO23='<br><b>Regras opcionais</b> (ligáveis no menu):'
  +'<br>Ás não sai antes do 7: o Ás de trunfo só pode ser jogado depois '
  +'que o 7 de trunfo já saiu na rodada.'
- +'<br>7 relado perde direto: se o Ás de trunfo cobrir o 7 de trunfo na '
- +'mesma vaza, quem jogou o 7 perde a rodada na hora.';
+ +'<br>7 relado perde direto: se o Ás de trunfo cobrir teu 7 de trunfo '
+ +'na mesma vaza, tu perde na hora.';
 function completaRegras23(raiz){
  try{
   (raiz||document).querySelectorAll('details').forEach(d=>{
@@ -4091,9 +4091,9 @@ function secaoRegras23(){
  return `<div class="regras23" id="regras23">
   <span class="rot">Regras da mesa</span>
   ${item('asDepois7','Ás não sai antes do 7',
-    'O Ás de trunfo só entra depois que o 7 de trunfo já saiu.')}
+    'O Ás de trunfo só pode ser jogado depois que o 7 de trunfo sair.')}
   ${item('rela7','7 relado perde direto',
-    'Ás de trunfo por cima do 7 de trunfo: quem jogou o 7 perde na hora.')}
+    'Se o Ás de trunfo cobrir teu 7 na mesma vaza, tu perde na hora.')}
  </div>`;
 }
 const menuAntes23=menu;
