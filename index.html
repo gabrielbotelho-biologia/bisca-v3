@@ -4339,4 +4339,164 @@ try{if(!V)menu()}catch(e){}
 })();
 </script>
 <!--v23-fim-->
+<!--v25-inicio-->
+<script>
+/* ===== v25: IA usa o 7 de trunfo na hora certa =====
+   Feedback do Gabriel: o parceiro robô guardava o 7 de trunfo até o
+   final mesmo com pontos alimentados na mesa, onde o risco de rela
+   é maior. Correção (Normal/Esperto; Fácil erra às vezes):
+   - parceiro alimentou pontos e a vaza não está garantida: fecha
+     com o 7 se for seguro (último, Ás de trunfo já saiu, ou nenhum
+     adversário depois);
+   - adversário ganhando mesa gorda (com pontos do parceiro a
+     resgatar): corta com o 7 em limiar menor que o da economia,
+     quando seguro;
+   - rela ligada e Ás vivo: descarrega o 7 em vaza valiosa e segura
+     (sendo o último) antes da reta final, em vez de carregar até
+     as últimas cartas;
+   - vaza fraca ou parceiro já garantiu: continua guardando. */
+(function(){
+"use strict";
+function decisaoSete25(s){
+ try{
+  if(!S||S.phase!=='play'||S.trump===null||S.trump===undefined)return null;
+  const mao=S.hands[s]||[],sete='7'+S.trump,as='A'+S.trump;
+  if(mao.length<=1||!mao.includes(sete))return null;
+  const tab=S.table||[];
+  if(!tab.length)return null; /* sair de 7 expõe rela; lógica anterior decide */
+  const ctx=contextoIA(s),L=leituraMaoIA(ctx);
+  if(!L)return null;
+  if(!venceIA(sete,L.vencedor.c,S.trump))return null; /* 7 não leva esta vaza */
+  const regras=(S.regras||{});
+  const asSaiu=(typeof vistosIA!=='undefined'&&vistosIA.has(as))
+   ||mao.includes(as)||tab.some(x=>x.c===as)
+   ||(S.wonCards||[]).flat().includes(as);
+  /* Com "Ás não sai antes do 7" ligada, o Ás está SEMPRE vivo até o
+     7 sair (mão de alguém ou monte): "Ás já saiu" não é segurança
+     nesse modo — só vale se o Ás estiver na própria mão do robô.
+     A segurança real é posicional: rela só acontece com o Ás jogado
+     DEPOIS do 7 na mesma vaza, então último na vaza (ou nenhum
+     adversário depois) é janela segura. Sem a regra do Ás
+     bloqueado, "Ás já saiu" volta a ser informação válida. */
+  const regras25=S.regras||{};
+  const asForaSeguro=mao.includes(as)||(!regras25.as7&&asSaiu);
+  const seguro=L.ultimo||asForaSeguro||L.adversariosDepois.length===0;
+  if(!seguro)return null; /* Ás vivo atrás: jogar o 7 é pedir rela */
+  const mesa=L.pontosMesa;
+  const parceiro=(s+2)%4;
+  const pontosParceiro=S.n===4
+   ?tab.filter(x=>x.s===parceiro).reduce((t,x)=>t+pIA(x.c),0):0;
+  const retaFinal=S.deck.length===0;
+  if(L.duplaGanhando){
+   if(L.garantida)return null; /* parceiro já garantiu: alimenta, não gasta */
+   /* parceiro alimentou e ainda podem tomar: fecha com o 7.
+      Sem rela, limiar maior: guardar o 7 vale mais (simulação). */
+   if(regras.rela){
+    if(pontosParceiro>=4&&mesa>=4)return sete;
+    if(mesa>=10)return sete;
+   }else{
+    if(pontosParceiro>=11&&mesa>=15)return sete;
+    if(mesa>=18)return sete;
+   }
+   if(regras.rela&&!asForaSeguro&&L.ultimo&&mesa>=4)return sete; /* descarrega seguro */
+   return null;
+  }
+  /* adversário ganhando: resgata mesa gorda / pontos do parceiro */
+  if(regras.rela){
+   if(mesa>=8)return sete;
+   if(pontosParceiro>=4&&mesa>=6)return sete;
+  }else{
+   if(mesa>=18)return sete;
+   if(pontosParceiro>=11&&mesa>=15)return sete;
+  }
+  if(retaFinal&&mesa>=6&&(regras.rela||mao.length<=2))return sete;
+  if(regras.rela&&!asForaSeguro&&L.ultimo&&mesa>=4&&(retaFinal||S.deck.length<=S.n*2))
+   return sete; /* não carrega o 7 até o fim com o Ás vivo */
+  return null;
+ }catch(e){return null}
+}
+const roboAntes25=robo;
+robo=function(s){
+ const sete=decisaoSete25(s);
+ if(sete&&(O.nivel!=='facil'||Math.random()<.6))return sete;
+ return roboAntes25(s);
+};
+})();
+</script>
+<!--v25-fim-->
+<!--v26-inicio-->
+<script>
+/* ===== v26: robô não entrega ponto em vaza que o adversário está ganhando =====
+   Feedback do Gabriel (screenshot v25): adversária saiu de 6 de trunfo
+   ganhando a vaza e o parceiro robô jogou o 7 de copas (10 pontos),
+   tendo K e J na mão. Causa: no Normal o descarte já escolhia a menor
+   entrega, mas a simulação do Esperto, sem carta sem ponto na mão, não
+   tinha proibição de entregar ponto e apostava que o parceiro (último
+   na vaza) resgataria — às vezes entregava logo o 7.
+   No Normal o descarte da economia já escolhia a menor entrega (J);
+   quem entregava o 7 era a simulação do Esperto. Trava final nele:
+   - adversário ganhando de trunfo em mesa pobre: 7/Ás que não toma a
+     vaza é entrega proibida, mesmo com parceiro depois podendo
+     resgatar — descarta lixo ou a menor entrega possível;
+   - K/J/Q sem parceiro depois e com lixo na mão também não entrega;
+   - tomar a vaza de verdade (último, mesa que vale, corte que vale)
+     e alimentar parceiro com vaza garantida/segura continuam valendo.
+   Simulação mostrou que travar também o Normal regredia (alimentar o
+   parceiro por último é forte); por isso a trava é só do Esperto.
+   A lógica especial do 7 é só do 7 DE TRUNFO (v25); 7 de outro naipe
+   é ponto comum e segue esta regra. */
+(function(){
+"use strict";
+function corrigeEntrega26(s,c){
+ try{
+  if(!S||S.phase!=='play'||!S.table||!S.table.length)return c;
+  const mao=S.hands[s]||[];
+  if(mao.length<=1||!mao.includes(c)||pIA(c)===0)return c;
+  const ctx=contextoIA(s),L=leituraMaoIA(ctx);
+  if(!L||L.duplaGanhando)return c; /* parceiro ganhando: regra do aliado */
+  const m=L.vencedor.c,mesa=L.pontosMesa;
+  const toma=venceIA(c,m,S.trump);
+  /* Entrega proibida: ponto que não toma a vaza — 7/Ás nunca (nem com
+     parceiro depois podendo resgatar: é o caso do screenshot); K/J/Q
+     só é alimentação legítima se o parceiro ainda joga depois, senão
+     é ponto de graça para o adversário. Carta que toma a vaza agora
+     (encarte/corte) segue a economia/simulação, como antes. */
+  const temLixo=mao.some(x=>pIA(x)===0);
+  const entrega=!toma&&((pIA(c)>=10&&mesa<=4&&m[1]===S.trump)
+   ||(pIA(c)<10&&!L.parceiroDepois&&temLixo));
+  if(!entrega)return c;
+  /* nunca devolver o Ás de trunfo bloqueado pela regra do 7 */
+  const bloqueada=x=>(S.regras||{}).as7&&x==='A'+S.trump&&!S.seteSaiu
+   &&!S.table.some(y=>y.c==='7'+S.trump)&&mao.length>1;
+  /* alternativas: lixo sem ponto ou carta que toma a vaza de verdade */
+  /* primeiro lixo/alimentação menor; tomar a vaza só se não houver
+     alternativa (não expor 7 de trunfo à rela trocando uma entrega
+     por outra) */
+  let permitidas=mao.filter(x=>!bloqueada(x)&&(pIA(x)===0
+   ||(pIA(x)<10&&L.parceiroDepois&&!venceIA(x,m,S.trump))));
+  if(!permitidas.length)
+   permitidas=mao.filter(x=>!bloqueada(x)&&venceIA(x,m,S.trump)
+    &&!(x==='7'+S.trump&&(S.regras||{}).rela&&!L.ultimo
+        &&L.adversariosDepois.length));
+  if(permitidas.length){
+   /* menor entrega / lixo mais barato, sem reabrir a decisão inteira */
+   return ordenaIA(permitidas,x=>pIA(x)*10+valorIA(x,ctx))[0];
+  }
+  /* só ponto que não toma: menor entrega possível (sem carta bloqueada) */
+  const livres=mao.filter(x=>!bloqueada(x));
+  return ordenaIA(livres.length?livres:mao,x=>pIA(x)*10+valorIA(x,ctx))[0]||c;
+ }catch(e){return c}
+}
+const roboAntes26=robo;
+robo=function(s){
+ const c=roboAntes26(s);
+ /* Normal já descarta a menor entrega pela economia; a entrega do 7
+    vinha da simulação do Esperto, então a trava é só dele. Fácil
+    erra de propósito, como sempre. */
+ if(O.nivel!=='esperto')return c;
+ return corrigeEntrega26(s,c);
+};
+})();
+</script>
+<!--v26-fim-->
 </body></html>
